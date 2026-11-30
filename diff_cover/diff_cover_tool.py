@@ -256,6 +256,20 @@ def parse_coverage_args(argv):
     )
 
 
+def _parse_xml_coverage_report(coverage_file):
+    """
+    Parse a single XML coverage report.
+
+    A report that is not well-formed XML cannot be read either, so name the
+    file and re-raise the parse error for `main()` to report without a
+    traceback.
+    """
+    try:
+        return etree.parse(coverage_file)
+    except etree.ParseError as exc:
+        raise etree.ParseError(f"{coverage_file}: {exc}") from exc
+
+
 def generate_coverage_report(
     coverage_files,
     compare_branch,
@@ -289,7 +303,7 @@ def generate_coverage_report(
     )
 
     xml_roots = [
-        etree.parse(coverage_file)
+        _parse_xml_coverage_report(coverage_file)
         for coverage_file in coverage_files
         if coverage_file.endswith(".xml")
     ]
@@ -464,9 +478,10 @@ def main(argv=None, directory=None):
             branch_coverage=arg_dict["branch_coverage"],
             total_percent_float=arg_dict["total_percent_float"],
         )
-    except OSError as exc:
-        # a coverage report that cannot be read or a report file that cannot be
-        # written is a user error, not a crash (diff-quality already reports it)
+    except (OSError, etree.ParseError) as exc:
+        # a coverage report that cannot be read or parsed, or a report file
+        # that cannot be written, is a user error, not a crash (diff-quality
+        # already reports it)
         LOGGER.error("Failure: '%s'", str(exc))
         return 1
 
