@@ -31,19 +31,44 @@ class CloverFileIndex:
         Both tables store the document position of each element so that
         lookups can return matches in document order, as a direct walk would.
         """
-        self._by_relative_path = defaultdict(list)
+        self._by_path = defaultdict(list)
         self._by_last_segment = defaultdict(list)
         for position, file_tree in enumerate(xml_document.findall(".//file")):
             file_path = file_tree.get("path") or file_tree.get("name")
             if not file_path:
                 continue
 
+            # A report names a file relative to the directory the coverage tool
+            # ran in or, for absolute paths, in full. diff-cover may be run from
+            # a subdirectory, so index the path as written and also relative to
+            # the cwd. Then either naming convention matches from any cwd.
             normalized_file_path = util.to_unix_path(file_path)
             relative_file_path = util.to_unix_path(GitPathTool.relative_path(file_path))
-            self._by_relative_path[relative_file_path].append((position, file_tree))
+            self._by_path[normalized_file_path].append((position, file_tree))
+            if relative_file_path != normalized_file_path:
+                self._by_path[relative_file_path].append((position, file_tree))
             self._by_last_segment[normalized_file_path.rsplit("/", 1)[-1]].append(
                 (position, normalized_file_path, file_tree)
             )
+
+    def _matches(self, candidate):
+        """Return the ``<file>`` elements indexed under `candidate`."""
+        matches = {}
+        for position, file_tree in self._by_path.get(candidate, ()):
+            matches[position] = file_tree
+        suffix = f"/{candidate}"
+        for position, normalized_file_path, file_tree in self._by_last_segment.get(
+            candidate.rsplit("/", 1)[-1], ()
+        ):
+            # Only absolute paths need the suffix test. A relative path is
+            # matched exactly, so files that merely share a basename are not
+            # confused with each other.
+            is_absolute = normalized_file_path.startswith("/") or (
+                len(normalized_file_path) > 2 and normalized_file_path[1:3] == ":/"
+            )
+            if is_absolute and normalized_file_path.endswith(suffix):
+                matches[position] = file_tree
+        return matches
 
     def _files(self, src_path):
         """
@@ -51,15 +76,15 @@ class CloverFileIndex:
         """
         normalized_src_path = util.to_unix_path(src_path)
 
-        matches = {}
-        for position, file_tree in self._by_relative_path.get(normalized_src_path, ()):
-            matches[position] = file_tree
-        suffix = f"/{normalized_src_path}"
-        for position, normalized_file_path, file_tree in self._by_last_segment.get(
-            normalized_src_path.rsplit("/", 1)[-1], ()
-        ):
-            if normalized_file_path.endswith(suffix):
-                matches[position] = file_tree
+        matches = self._matches(normalized_src_path)
+        if not matches:
+            # `src_path` is relative to the repository root. A report written
+            # by a coverage tool running in a subdirectory names files relative
+            # to the cwd instead, which differs whenever diff-cover is run from
+            # a subdirectory.
+            relative_src_path = util.to_unix_path(GitPathTool.relative_path(src_path))
+            if relative_src_path != normalized_src_path:
+                matches = self._matches(relative_src_path)
 
         return [matches[position] for position in sorted(matches)]
 
