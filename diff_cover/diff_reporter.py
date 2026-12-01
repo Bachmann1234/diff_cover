@@ -2,6 +2,7 @@
 Classes for querying which lines have changed based on a diff.
 """
 
+import bisect
 import fnmatch
 import glob
 import os
@@ -250,13 +251,15 @@ class GitDiffReporter(BaseDiffReporter):
                     if not self._validate_path_to_diff(src_path):
                         continue
 
-                    # Remove any lines from the dict that have been deleted
-                    # Include any lines that have been added
-                    result_dict[to_unix_path(src_path)] = [
-                        line
-                        for line in result_dict.get(src_path, [])
-                        if line not in deleted_lines
-                    ] + added_lines
+                    # Remove any lines from the dict that have been deleted,
+                    # move the remaining ones to their position after this diff
+                    # and include any lines that have been added
+                    result_dict[to_unix_path(src_path)] = (
+                        self._shift_lines(
+                            result_dict.get(src_path, []), added_lines, deleted_lines
+                        )
+                        + added_lines
+                    )
 
             # Eliminate repeats and order line numbers
             for src_path, lines in result_dict.items():
@@ -298,6 +301,7 @@ class GitDiffReporter(BaseDiffReporter):
     )
     MERGE_CONFLICT_RE = re.compile(r"^diff --cc ([^\n]*)")
     HUNK_LINE_RE = re.compile(r"\+([0-9]*)")
+    HUNK_OLD_LINE_RE = re.compile(r"-([0-9]+)")
 
     def _parse_diff_str(self, diff_str):
         """
@@ -401,8 +405,8 @@ class GitDiffReporter(BaseDiffReporter):
             # If this is the start of the hunk definition, retrieve
             # the starting line number
             if line.startswith("@@"):
-                line_num = self._parse_hunk_line(line)
-                current_line_new, current_line_old = line_num, line_num
+                current_line_new = self._parse_hunk_line(line)
+                current_line_old = self._parse_hunk_old_line(line, current_line_new)
 
             # This is an added/modified line, so store the line number
             elif line.startswith("+"):
@@ -514,6 +518,53 @@ class GitDiffReporter(BaseDiffReporter):
         else:
             msg = f"Could not parse hunk in line '{line}'"
             raise GitDiffError(msg)
+
+    def _parse_hunk_old_line(self, line, default):
+        """
+        Given a hunk line in `git diff` output, return the line number
+        at the start of the hunk in the old version of the file (the `k`
+        in `@@ -k,l +n,m @@`), or `default` if it cannot be found.
+        """
+        components = line.split("@@")
+
+        if len(components) >= 2:
+            match = self.HUNK_OLD_LINE_RE.search(components[1])
+
+            if match:
+                return int(match.group(1))
+
+        return default
+
+    @staticmethod
+    def _shift_lines(line_numbers, added_lines, deleted_lines):
+        """
+        Given line numbers from before a diff, return where those lines
+        are after the diff: lines the diff deleted are dropped and the
+        others move by the lines the diff deleted and added above them.
+
+        `added_lines` are numbered in the new version of the file
+        and `deleted_lines` in the old one.
+        """
+        deleted = sorted(set(deleted_lines))
+        added = sorted(set(added_lines))
+        shifted_lines = []
+
+        for line in line_numbers:
+            deleted_before = bisect.bisect_left(deleted, line)
+
+            if deleted_before < len(deleted) and deleted[deleted_before] == line:
+                continue
+
+            shifted_line = line - deleted_before
+
+            for added_line in added:
+                if added_line > shifted_line:
+                    break
+                shifted_line += 1
+
+            shifted_lines.append(shifted_line)
+
+        return shifted_lines
 
     @staticmethod
     def _unique_ordered_lines(line_numbers):

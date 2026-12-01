@@ -393,6 +393,62 @@ def test_git_line_within_hunk(diff, git_diff):
     assert lines_changed == line_numbers(2, 11) + line_numbers(34, 47)
 
 
+def _file_diff(*hunks):
+    """Return `git diff` output for `file.py` made of the given hunks."""
+    return "\n".join(
+        [
+            "diff --git a/file.py b/file.py",
+            "index 629e8ad..91b8c0a 100644",
+            "--- a/file.py",
+            "+++ b/file.py",
+            *hunks,
+        ]
+    )
+
+
+COMMITTED_LINE_20 = _file_diff("@@ -20 +20 @@", "-old", "+new")
+FIVE_LINES_ADDED_AT_TOP = "\n".join(["@@ -0,0 +1,5 @@"] + ["+added"] * 5)
+
+
+def test_lines_added_above_move_earlier_changes(diff, git_diff):
+    # Line 20 was changed in a commit, then five lines were added
+    # at the top of the file without being committed
+    unstaged = _file_diff(FIVE_LINES_ADDED_AT_TOP)
+    _set_git_diff_output(diff, git_diff, COMMITTED_LINE_20, "", unstaged)
+
+    # The committed change is now on line 25
+    assert diff.lines_changed("file.py") == [1, 2, 3, 4, 5, 25]
+
+
+def test_lines_deleted_above_move_earlier_changes(diff, git_diff):
+    # Line 20 was changed in a commit, then lines 3 and 4 were deleted
+    staged = _file_diff("@@ -3,2 +2,0 @@", "-deleted", "-deleted")
+    _set_git_diff_output(diff, git_diff, COMMITTED_LINE_20, staged, "")
+
+    # The committed change is now on line 18
+    assert diff.lines_changed("file.py") == [18]
+
+
+def test_earlier_change_deleted_after_lines_were_added_above(diff, git_diff):
+    # Line 20 was changed in a commit. Then five lines were added at the top
+    # of the file and the changed line was deleted, so the hunk that deletes it
+    # starts at line 20 in the old file and at line 24 in the new one
+    unstaged = _file_diff(FIVE_LINES_ADDED_AT_TOP, "@@ -20 +24,0 @@", "-new")
+    _set_git_diff_output(diff, git_diff, COMMITTED_LINE_20, "", unstaged)
+
+    assert diff.lines_changed("file.py") == [1, 2, 3, 4, 5]
+
+
+def test_earlier_changes_move_through_every_later_diff(diff, git_diff):
+    # Line 20 was changed in a commit, two lines were staged at the top
+    # of the file and then the first of them was deleted
+    staged = _file_diff("@@ -0,0 +1,2 @@", "+added", "+added")
+    unstaged = _file_diff("@@ -1 +0,0 @@", "-added")
+    _set_git_diff_output(diff, git_diff, COMMITTED_LINE_20, staged, unstaged)
+
+    assert diff.lines_changed("file.py") == [1, 21]
+
+
 def test_inter_diff_conflict(diff, git_diff):
     # Commit changes to lines 3 through 10
     added_diff = git_diff_output({"file.py": line_numbers(3, 10)})
