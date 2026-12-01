@@ -216,13 +216,25 @@ class GitDiffReporter(BaseDiffReporter):
         """
         Return a list of stages to be included in the diff results.
         """
-        included = [self._git_diff_tool.diff_committed(self._compare_branch)]
-        if not self._ignore_staged:
-            included.append(self._git_diff_tool.diff_staged())
-        if not self._ignore_unstaged:
-            included.append(self._git_diff_tool.diff_unstaged())
+        return [
+            diff_str
+            for diff_str, is_included in self._get_diff_results()
+            if is_included
+        ]
 
-        return included
+    def _get_diff_results(self):
+        """
+        Return every diff in the order they apply to the file, as tuples of
+        `(DIFF_STR, IS_INCLUDED)`.
+
+        Ignored diffs are returned too, since the lines they add or delete
+        change where the lines of the other diffs are in the working tree.
+        """
+        return [
+            (self._git_diff_tool.diff_committed(self._compare_branch), True),
+            (self._git_diff_tool.diff_staged(), not self._ignore_staged),
+            (self._git_diff_tool.diff_unstaged(), not self._ignore_unstaged),
+        ]
 
     def _git_diff(self):
         """
@@ -242,7 +254,7 @@ class GitDiffReporter(BaseDiffReporter):
         if self._diff_dict is None:
             result_dict = {}
 
-            for diff_str in self._get_included_diff_results():
+            for diff_str, is_included in self._get_diff_results():
                 # Parse the output of the diff string
                 diff_dict = self._parse_diff_str(diff_str)
 
@@ -251,14 +263,23 @@ class GitDiffReporter(BaseDiffReporter):
                     if not self._validate_path_to_diff(src_path):
                         continue
 
+                    # An ignored diff does not report its own lines, but it
+                    # still moves the lines reported by the diffs before it
+                    if not is_included:
+                        if src_path not in result_dict:
+                            continue
+                        added_to_report = []
+                    else:
+                        added_to_report = added_lines
+
                     # Remove any lines from the dict that have been deleted,
                     # move the remaining ones to their position after this diff
                     # and include any lines that have been added
-                    result_dict[to_unix_path(src_path)] = (
+                    result_dict[src_path] = (
                         self._shift_lines(
                             result_dict.get(src_path, []), added_lines, deleted_lines
                         )
-                        + added_lines
+                        + added_to_report
                     )
 
             # Eliminate repeats and order line numbers
@@ -549,20 +570,25 @@ class GitDiffReporter(BaseDiffReporter):
         added = sorted(set(added_lines))
         shifted_lines = []
 
-        for line in line_numbers:
+        # Going through the lines in order, the added lines above a line
+        # include every added line above the lines before it
+        added_before = 0
+
+        for line in sorted(set(line_numbers)):
             deleted_before = bisect.bisect_left(deleted, line)
 
             if deleted_before < len(deleted) and deleted[deleted_before] == line:
                 continue
 
-            shifted_line = line - deleted_before
+            line_after_deletions = line - deleted_before
 
-            for added_line in added:
-                if added_line > shifted_line:
-                    break
-                shifted_line += 1
+            while (
+                added_before < len(added)
+                and added[added_before] <= line_after_deletions + added_before
+            ):
+                added_before += 1
 
-            shifted_lines.append(shifted_line)
+            shifted_lines.append(line_after_deletions + added_before)
 
         return shifted_lines
 

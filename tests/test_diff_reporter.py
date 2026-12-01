@@ -449,6 +449,64 @@ def test_earlier_changes_move_through_every_later_diff(diff, git_diff):
     assert diff.lines_changed("file.py") == [1, 21]
 
 
+@pytest.mark.parametrize(
+    ("lines", "added", "deleted", "expected"),
+    [
+        # A line added right before line 20 pushes it down, one added after does not
+        ([20], [20], [], [21]),
+        ([20], [21], [], [20]),
+        # Lines 20 and 21 are replaced with three lines
+        ([21, 30], [20, 21, 22], [20, 21], [31]),
+        # Lines added in several places
+        ([4, 5, 50], [1, 5, 100], [], [6, 7, 52]),
+        # The whole file is deleted
+        ([3, 9, 20], [], list(range(1, 31)), []),
+        ([3, 9], [], [], [3, 9]),
+    ],
+)
+def test_shift_lines(lines, added, deleted, expected):
+    assert GitDiffReporter._shift_lines(lines, added, deleted) == expected
+
+
+@pytest.mark.parametrize(
+    ("ignored", "expected"),
+    [
+        ({}, [1, 2, 3, 4, 5, 6, 7, 27]),
+        ({"ignore_unstaged": True}, [3, 4, 5, 6, 7, 27]),
+        ({"ignore_staged": True}, [1, 2, 27]),
+        ({"ignore_staged": True, "ignore_unstaged": True}, [27]),
+    ],
+)
+def test_ignored_diffs_still_move_earlier_changes(git_diff, ignored, expected):
+    # Line 20 was changed in a commit, five lines were staged at the top
+    # of the file and two more were added above them without being staged,
+    # so the committed change is on line 27 of the file on disk
+    reporter = GitDiffReporter(git_diff=git_diff, **ignored)
+    staged = _file_diff(FIVE_LINES_ADDED_AT_TOP)
+    unstaged = _file_diff("@@ -0,0 +1,2 @@", "+added", "+added")
+    _set_git_diff_output(reporter, git_diff, COMMITTED_LINE_20, staged, unstaged)
+
+    assert reporter.lines_changed("file.py") == expected
+
+
+def test_ignored_diff_drops_the_earlier_changes_it_deleted(git_diff):
+    # Line 20 was changed in a commit and deleted without being staged
+    reporter = GitDiffReporter(git_diff=git_diff, ignore_unstaged=True)
+    unstaged = _file_diff("@@ -20 +19,0 @@", "-new")
+    _set_git_diff_output(reporter, git_diff, COMMITTED_LINE_20, "", unstaged)
+
+    assert reporter.lines_changed("file.py") == []
+
+
+def test_file_changed_only_in_ignored_diff_is_not_reported(git_diff):
+    reporter = GitDiffReporter(git_diff=git_diff, ignore_unstaged=True)
+    unstaged = _file_diff(FIVE_LINES_ADDED_AT_TOP).replace("file.py", "other.py")
+    _set_git_diff_output(reporter, git_diff, COMMITTED_LINE_20, "", unstaged)
+
+    assert reporter.src_paths_changed() == ["file.py"]
+    assert reporter.lines_changed("other.py") == []
+
+
 def test_inter_diff_conflict(diff, git_diff):
     # Commit changes to lines 3 through 10
     added_diff = git_diff_output({"file.py": line_numbers(3, 10)})
