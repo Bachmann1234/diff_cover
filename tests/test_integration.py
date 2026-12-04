@@ -80,8 +80,14 @@ def patch_git_command(patch_popen, mocker):
             "diff.noprefix=no",
             "diff",
         ]:
+            # The staged and unstaged diffs are relative to the committed one,
+            # so the same output is never a valid answer for more than one of them.
+            is_committed_diff = command[-1].endswith("HEAD")
             mock = mocker.Mock()
-            mock.communicate.return_value = (helper.stdout, helper.stderr)
+            mock.communicate.return_value = (
+                helper.stdout if is_committed_diff else "",
+                helper.stderr,
+            )
             mock.returncode = helper.returncode
             mock.__enter__ = mocker.Mock(return_value=mock)
             mock.__exit__ = mocker.Mock(return_value=None)
