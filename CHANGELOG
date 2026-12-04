@@ -1,3 +1,8 @@
+12/03/2026 v12.0.0
+
+* Fix changed line numbers when a later diff (staged or unstaged) adds or deletes lines above changes from an earlier diff. Line numbers now match the file on disk, so reported lines and coverage results may differ from v11 when you have uncommitted work. This also applies with `--ignore-staged` and `--ignore-unstaged`. Fixes [Issue 135](https://github.com/Bachmann1234/diff_cover/issues/135). Thanks @ErickGCA [PR 663](https://github.com/Bachmann1234/diff_cover/pull/663)
+* Report a malformed XML coverage report as a one-line failure that names the file instead of a traceback. Thanks @qianeric-backup [PR 662](https://github.com/Bachmann1234/diff_cover/pull/662)
+
 11/27/2026 v11.0.5
 
 * Fix JaCoCo reports being ignored when run from a subdirectory. Thanks @jayhemnani9910 [PR 660](https://github.com/Bachmann1234/diff_cover/pull/660)
