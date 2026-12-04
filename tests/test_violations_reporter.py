@@ -591,6 +591,23 @@ class TestCloverXmlCoverageReporterTest:
         assert coverage.measured_lines("two/shared.java") == self.FEW_MEASURED
         assert coverage.violations("nowhere/shared.java") == set()
 
+    @pytest.mark.parametrize("report_path", ["app.py", "svc/app.py"])
+    def test_report_used_when_run_from_a_subdirectory(self, mocker, report_path):
+        # Git names files relative to the repository root ("svc/app.py") while
+        # a Clover report names them relative to the cwd it was generated in, or
+        # relative to the root. Both must resolve when diff-cover runs from
+        # "svc/".
+        mocker.patch(
+            "diff_cover.violationsreporters.clover.GitPathTool.relative_path",
+            side_effect=lambda path: os.path.relpath(path, "svc"),
+        )
+        xml = self._coverage_xml([report_path], self.FEW_VIOLATIONS, self.FEW_MEASURED)
+
+        coverage = XmlCoverageReporter([xml])
+
+        assert coverage.violations("svc/app.py") == self.FEW_VIOLATIONS
+        assert coverage.measured_lines("svc/app.py") == self.FEW_MEASURED
+
     def test_file_without_a_path_is_skipped(self):
         # A `<file>` carries its path in `path`, or in `name` from PHPUnit's
         # writer. One with neither cannot be matched against a source path, and
