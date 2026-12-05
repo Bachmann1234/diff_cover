@@ -676,10 +676,13 @@ class EslintDriver(RegexBasedDriver):
     def __init__(self):
         super().__init__(
             name="eslint",
-            supported_extensions=["js"],
+            supported_extensions=["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"],
             command=["eslint", "--format=compact"],
             expression=r"^([^:]+): line (\d+), col \d+, (.*)$",
             command_to_check_install=["eslint", "-v"],
+            # eslint exit code is 1 if there are errors
+            # https://eslint.org/docs/latest/use/command-line-interface#exit-codes
+            exit_codes=[0, 1],
         )
         self.report_root_path = None
 

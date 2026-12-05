@@ -2304,6 +2304,33 @@ class TestESLintQualityReporterTest(JsQualityBaseReporterMixin):
         actual_violations = quality.violations("path/to/file.js")
         assert actual_violations == expected_violations
 
+    def test_quality_error(self, mocker, process_patcher):
+        # eslint exits with 2 on a configuration or internal error
+        process_patcher((b"", "whoops Ƕئ".encode()), status_code=2)
+        code = mocker.patch("diff_cover.violationsreporters.base.run_command_for_code")
+        code.return_value = 0
+        quality = QualityReporter(self._get_out())
+
+        with pytest.raises(CommandError, match="whoops Ƕئ"):
+            quality.violations("file1.js")
+
+    def test_violations_exit_code_one(self, mocker, process_patcher):
+        # eslint exits with 1 when it reports errors
+        process_patcher(
+            (
+                b"app.ts: line 2, col 7, 'unused' is assigned a value but never used.",
+                b"",
+            ),
+            status_code=1,
+        )
+        code = mocker.patch("diff_cover.violationsreporters.base.run_command_for_code")
+        code.return_value = 0
+        quality = QualityReporter(self._get_out())
+
+        assert quality.violations("app.ts") == [
+            Violation(2, "'unused' is assigned a value but never used.")
+        ]
+
 
 class TestShellCheckQualityReporterTest:
     """Tests for shellcheck quality violations."""
