@@ -2477,6 +2477,25 @@ class TestCppcheckQualityDriverTest:
         for expected in expected_violations:
             assert expected in actual_violations
 
+    def test_parse_report_gcc_template(self):
+        """Default output of current cppcheck, with source snippet and caret lines"""
+        report = (
+            "src/foo.c:3:4: error: Array 'a[4]' accessed at index 4, which is out of bounds. [arrayIndexOutOfBounds]\n"
+            "  a[4]=1;\n"
+            "   ^\n"
+        )
+
+        driver = CppcheckDriver()
+        actual_violations = driver.parse_reports([report])
+        assert actual_violations == {
+            "src/foo.c": [
+                Violation(
+                    3,
+                    "error: Array 'a[4]' accessed at index 4, which is out of bounds. [arrayIndexOutOfBounds]",
+                )
+            ]
+        }
+
 
 class TestMypyQualityDriverTest:
     """Tests for mypy quality driver."""

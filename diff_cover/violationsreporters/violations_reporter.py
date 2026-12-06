@@ -859,11 +859,16 @@ class CppcheckDriver(QualityDriver):
             ["cppcheck", "--quiet"],
             output_stderr=True,
         )
-        # Errors look like:
+        # Errors look like this with cppcheck's default "gcc" template:
+        # src/foo.c:123:5: error: Array 'yolo[4]' accessed at index 4, which is out of bounds. [arrayIndexOutOfBounds]
+        # or like this with the old "cppcheck1" template:
         # [src/foo.c:123]: (error) Array 'yolo[4]' accessed at index 4, which is out of bounds.
         # Match for everything, including ":" in the file name (first capturing
         # group), in case there are pathological path names with ":"
-        self.cppcheck_expression = re.compile(r"^\[(.*?):(\d+)\]: (.*$)")
+        self.cppcheck_expressions = [
+            re.compile(r"^\[(.*?):(\d+)\]: (.*$)"),
+            re.compile(r"^(.*?):(\d+):\d+: (\w+: .*$)"),
+        ]
         self.command_to_check_install = ["cppcheck", "--version"]
 
     def parse_reports(self, reports):
@@ -879,7 +884,10 @@ class CppcheckDriver(QualityDriver):
             output_lines = report.splitlines()
 
             for line in output_lines:
-                match = self.cppcheck_expression.match(line)
+                for expression in self.cppcheck_expressions:
+                    match = expression.match(line)
+                    if match is not None:
+                        break
 
                 # Ignore any line that isn't matched
                 # (for example, snippets from the source code)
