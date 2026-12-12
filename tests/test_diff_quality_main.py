@@ -213,3 +213,17 @@ def test_minimum_change_from_config_file(tmp_path):
     )
 
     assert arg_dict["minimum_change"] == 20
+
+
+def test_parse_with_diff_file():
+    argv = ["--violations", "pycodestyle", "--diff-file", "changes.patch"]
+
+    arg_dict = parse_quality_args(argv)
+
+    assert arg_dict.get("diff_file") == "changes.patch"
+
+
+def test_parse_without_diff_file():
+    arg_dict = parse_quality_args(["--violations", "pycodestyle"])
+
+    assert arg_dict.get("diff_file") is None
