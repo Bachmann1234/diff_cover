@@ -2279,6 +2279,18 @@ class TestJsHintQualityReporterTest(JsQualityBaseReporterMixin):
     def _get_out(self):
         return jshint_driver
 
+    def test_violations_exit_code_two(self, mocker, process_patcher):
+        # jshint exits with 2 when it reports violations
+        process_patcher(
+            (b"app.js: line 2, col 10, Missing semicolon.", b""),
+            status_code=2,
+        )
+        code = mocker.patch("diff_cover.violationsreporters.base.run_command_for_code")
+        code.return_value = 0
+        quality = QualityReporter(self._get_out())
+
+        assert quality.violations("app.js") == [Violation(2, "Missing semicolon.")]
+
 
 class TestESLintQualityReporterTest(JsQualityBaseReporterMixin):
     """
