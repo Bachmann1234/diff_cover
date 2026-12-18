@@ -10,6 +10,7 @@ import re
 from abc import ABC, abstractmethod
 
 from diff_cover.git_diff import GitDiffError
+from diff_cover.git_path import GitPathTool
 from diff_cover.util import to_unescaped_filename, to_unix_path, to_unix_paths
 
 
@@ -181,7 +182,7 @@ class GitDiffReporter(BaseDiffReporter):
                 if not self._validate_path_to_diff(path):
                     continue
 
-                num_lines = self._get_file_lines(path)
+                num_lines = self._get_file_lines(GitPathTool.relative_path(path))
                 diff_dict[path] = list(range(1, num_lines + 1))
 
         # Return the changed file paths (dict keys)
