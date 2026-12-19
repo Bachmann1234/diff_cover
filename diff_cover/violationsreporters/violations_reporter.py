@@ -212,14 +212,9 @@ class XmlCoverageReporter(BaseViolationReporter):
         """
         # If we have not yet loaded this source file
         if src_path not in self._info_cache:
-            # We only want to keep violations that show up in each xml source.
-            # Thus, each time, we take the intersection.  However, to do this
-            # we must treat the first time as a special case and just add all
-            # the violations from the first xml report.
-            violations = None
-
-            # A line is measured if it is measured in any of the reports, so
-            # we take set union each time and can just start with the empty set
+            # A line is covered if any report covers it. A report that
+            # omits the line tells us nothing about its coverage.
+            covered = set()
             measured = set()
 
             # Loop through the files that contain the xml roots
@@ -268,28 +263,18 @@ class XmlCoverageReporter(BaseViolationReporter):
                                     {_hits: last_hit_number, _number: line_number}
                                 )
 
-                new_violations = {
-                    Violation(int(line.get(_number)), None)
+                # Keep the existing per-report rule for repeated line numbers:
+                # any violation on the line makes it uncovered in this report.
+                report_lines = {int(line.get(_number)) for line in line_nodes}
+                missed = {
+                    int(line.get(_number))
                     for line in line_nodes
                     if self._is_violation(line, _hits)
                 }
+                measured.update(report_lines)
+                covered.update(report_lines - missed)
 
-                # The first report defines the violations set. Each subsequent
-                # report narrows it, since we only keep violations that show up
-                # in every report.
-                if violations is None:
-                    violations = new_violations
-                else:
-                    violations = violations & new_violations
-
-                # Measured is the union of itself and the new measured
-                measured = measured | {int(line.get(_number)) for line in line_nodes}
-
-            # If we don't have any information about the source file,
-            # don't report any violations
-            if violations is None:
-                violations = set()
-
+            violations = {Violation(line, None) for line in measured - covered}
             self._info_cache[src_path] = (violations, measured)
 
     def _is_violation(self, line, hits_attr):
@@ -495,14 +480,9 @@ class LcovCoverageReporter(BaseViolationReporter):
         """
         # If we have not yet loaded this source file
         if src_path not in self._info_cache:
-            # We only want to keep violations that show up in each xml source.
-            # Thus, each time, we take the intersection.  However, to do this
-            # we must treat the first time as a special case and just add all
-            # the violations from the first xml report.
-            violations = None
-
-            # A line is measured if it is measured in any of the reports, so
-            # we take set union each time and can just start with the empty set
+            # A line is covered if any report covers it. A report that
+            # omits the line tells us nothing about its coverage.
+            covered = set()
             measured = set()
 
             # Remove git_root from src_path for searching the correct filename
@@ -516,7 +496,6 @@ class LcovCoverageReporter(BaseViolationReporter):
             # search for `/home/user/work/diff-cover/other_package/some_file.py`
             src_abs_path = util.to_unix_path(GitPathTool.absolute_path(src_path))
 
-            # Loop through the files that contain the xml roots
             for lcov_document in self._lcov_roots:
                 src_search_path = src_abs_path
                 if src_search_path not in lcov_document:
@@ -524,42 +503,13 @@ class LcovCoverageReporter(BaseViolationReporter):
                 if src_search_path not in lcov_document:
                     continue
 
-                # First case, need to define violations initially
-                if violations is None:
-                    violations = {
-                        Violation(int(line_no), None)
-                        for line_no, num_executions in lcov_document[
-                            src_search_path
-                        ].items()
-                        if int(num_executions) == 0
-                    }
+                for line_no, hits in lcov_document[src_search_path].items():
+                    line = int(line_no)
+                    measured.add(line)
+                    if int(hits) != 0:
+                        covered.add(line)
 
-                # If we already have a violations set,
-                # take the intersection of the new
-                # violations set and its old self
-                else:
-                    violations = violations & {
-                        Violation(int(line_no), None)
-                        for line_no, num_executions in lcov_document[
-                            src_search_path
-                        ].items()
-                        if int(num_executions) == 0
-                    }
-
-                # Measured is the union of itself and the new measured
-                # measured = measured | {int(line.get(_number)) for line in line_nodes}
-                measured = measured | {
-                    int(line_no)
-                    for line_no, num_executions in lcov_document[
-                        src_search_path
-                    ].items()
-                }
-
-            # If we don't have any information about the source file,
-            # don't report any violations
-            if violations is None:
-                violations = set()
-
+            violations = {Violation(line, None) for line in measured - covered}
             self._info_cache[src_path] = (violations, measured)
 
     def violations(self, src_path):
