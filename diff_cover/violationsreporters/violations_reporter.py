@@ -657,6 +657,9 @@ jshint_driver = RegexBasedDriver(
     command=["jshint"],
     expression=r"^([^:]+): line (\d+), col \d+, (.*)$",
     command_to_check_install=["jshint", "-v"],
+    # jshint exit code is 2 if there are violations
+    # https://github.com/jshint/jshint/blob/main/src/cli.js
+    exit_codes=[0, 2],
 )
 
 shellcheck_driver = RegexBasedDriver(
