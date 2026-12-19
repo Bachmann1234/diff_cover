@@ -235,6 +235,23 @@ class TestXmlCoverageReporterTest:
 
         assert measured1 | measured2 | measured3 == coverage.measured_lines("file1.py")
 
+    def test_different_measured_lines_in_inputs(self):
+        # Each report misses a line the other one does not measure.
+        first = self._coverage_xml(
+            ["file.py"], {Violation(1, None), Violation(2, None)}, {1, 2, 3}
+        )
+        second = self._coverage_xml(
+            ["file.py"], {Violation(3, None), Violation(4, None)}, {2, 3, 4}
+        )
+
+        coverage = XmlCoverageReporter([first, second])
+
+        assert coverage.measured_lines("file.py") == {1, 2, 3, 4}
+        assert coverage.violations("file.py") == {
+            Violation(1, None),
+            Violation(4, None),
+        }
+
     def test_different_files_in_inputs(self):
         # Construct the XML report
         xml_roots = [
@@ -1157,6 +1174,23 @@ class TestLcovCoverageReporterTest:
         assert measured1 | measured2 | measured3 == coverage.measured_lines(
             "file1.java"
         )
+
+    def test_different_measured_lines_in_inputs(self):
+        # Each report misses a line the other one does not measure.
+        first = self._coverage_lcov(
+            ["file.py"], {Violation(1, None), Violation(2, None)}, {1, 2, 3}
+        )
+        second = self._coverage_lcov(
+            ["file.py"], {Violation(3, None), Violation(4, None)}, {2, 3, 4}
+        )
+
+        coverage = LcovCoverageReporter([first, second])
+
+        assert coverage.measured_lines("file.py") == {1, 2, 3, 4}
+        assert coverage.violations("file.py") == {
+            Violation(1, None),
+            Violation(4, None),
+        }
 
     def test_different_files_in_inputs(self):
         # Construct the LCOV report
