@@ -469,3 +469,39 @@ class TestPmdXmlQualityReporterTest:
         assert len(actual_violations) == len(expected_violations)
         for expected in expected_violations:
             assert expected in actual_violations
+
+    def test_pmd_report_with_default_namespace(self):
+        report = BytesIO(b"""
+            <pmd xmlns="http://pmd.sourceforge.net/report/2.0.0">
+                <file name="Demo.java">
+                    <violation beginline="4" rule="UnusedLocalVariable">
+                        Avoid unused local variables
+                    </violation>
+                    <violation beginline="8" rule="EmptyCatchBlock">Empty catch</violation>
+                </file>
+                <file name="Other.java">
+                    <violation beginline="2" rule="UnusedImports">Unused import</violation>
+                </file>
+            </pmd>
+        """)
+        quality = QualityReporter(PmdXmlDriver(), reports=[report])
+
+        assert quality.violations("Demo.java") == [
+            Violation(4, "UnusedLocalVariable: Avoid unused local variables"),
+            Violation(8, "EmptyCatchBlock: Empty catch"),
+        ]
+        assert quality.violations("Other.java") == [
+            Violation(2, "UnusedImports: Unused import")
+        ]
+
+    def test_pmd_ignores_foreign_namespace(self):
+        report = BytesIO(b"""
+            <pmd xmlns="urn:other">
+                <file name="Demo.java">
+                    <violation beginline="1" rule="Other">Unrelated</violation>
+                </file>
+            </pmd>
+        """)
+        quality = QualityReporter(PmdXmlDriver(), reports=[report])
+
+        assert quality.violations("Demo.java") == []
