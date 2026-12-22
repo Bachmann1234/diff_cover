@@ -1294,6 +1294,42 @@ class TestLcovCoverageReporterTest:
         assert coverage.measured_lines("file.cpp") == {10, 20}
         assert coverage.violations("file.cpp") == {Violation(20, None)}
 
+    def test_branch_name_with_comma(self, tmp_path):
+        report = tmp_path / "branches.lcov"
+        report.write_text(
+            "SF:file.cpp\nBRDA:10,0,max(a, b) > 0,1\nBRDA:10,0,!(max(a, b) > 0),2\n"
+            "BRDA:20,0,f(a, b, c),1\nBRDA:20,0,!f(a, b, c),-\nend_of_record\n",
+            encoding="utf-8",
+        )
+
+        assert LcovCoverageReporter.parse(report) == {"file.cpp": {10: 3, 20: 0}}
+
+    def test_incomplete_branch_record(self, tmp_path):
+        report = tmp_path / "branches.lcov"
+        report.write_text("SF:file.cpp\nBRDA:10,0,1\nend_of_record\n", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="Unknown syntax in lcov report"):
+            LcovCoverageReporter.parse(report)
+
+    @pytest.mark.parametrize(
+        "record",
+        [
+            "# created by: nightly build",
+            "",
+            "MCDC:10,2,t,3,0,a",
+            "MCF:4",
+            "MCH:3",
+        ],
+    )
+    def test_record_without_line_coverage(self, tmp_path, record):
+        report = tmp_path / "report.lcov"
+        report.write_text(
+            f"SF:file.cpp\n{record}\nDA:10,3\nDA:20,0\nend_of_record\n",
+            encoding="utf-8",
+        )
+
+        assert LcovCoverageReporter.parse(report) == {"file.cpp": {10: 3, 20: 0}}
+
     def _coverage_lcov(
         self,
         file_paths,
