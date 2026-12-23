@@ -12,6 +12,7 @@ from diff_cover.config_parser import Tool, get_config
 from diff_cover.diff_reporter import GitDiffReporter
 from diff_cover.git_diff import GitDiffFileTool, GitDiffTool
 from diff_cover.git_path import GitPathTool
+from diff_cover.lcov_metrics import changed_metrics
 from diff_cover.report_generator import (
     GitHubAnnotationsReportGenerator,
     HtmlReportGenerator,
@@ -25,7 +26,7 @@ from diff_cover.violationsreporters.violations_reporter import (
     XmlCoverageReporter,
 )
 
-FORMAT_HELP = "Format to use"
+FORMAT_HELP = "Format to use, including lcov-json:PATH for LCOV metrics"
 HTML_REPORT_DEFAULT_PATH = "diff-cover.html"
 JSON_REPORT_DEFAULT_PATH = "diff-cover.json"
 MARKDOWN_REPORT_DEFAULT_PATH = "diff-cover.md"
@@ -302,13 +303,19 @@ def generate_coverage_report(
         include=include,
     )
 
+    metrics = {} if "lcov-json" in report_formats else None
+    if metrics is not None and (
+        len(coverage_files) != 1 or coverage_files[0].endswith(".xml")
+    ):
+        raise ValueError("lcov-json requires one LCOV report")
+
     xml_roots = [
         _parse_xml_coverage_report(coverage_file)
         for coverage_file in coverage_files
         if coverage_file.endswith(".xml")
     ]
     lcov_roots = [
-        LcovCoverageReporter.parse(coverage_file)
+        LcovCoverageReporter.parse(coverage_file, metrics=metrics)
         for coverage_file in coverage_files
         if not coverage_file.endswith(".xml")
     ]
@@ -320,6 +327,13 @@ def generate_coverage_report(
         )
     else:
         coverage = LcovCoverageReporter(lcov_roots, src_roots)
+
+    if metrics is not None:
+        data = changed_metrics(metrics, diff)
+        with open_file(
+            report_formats["lcov-json"] or "diff-cover-lcov.json", "wb"
+        ) as output:
+            output.write(data)
 
     # Build a report generator
     if "html" in report_formats:
@@ -478,7 +492,10 @@ def main(argv=None, directory=None):
             branch_coverage=arg_dict["branch_coverage"],
             total_percent_float=arg_dict["total_percent_float"],
         )
-    except (OSError, etree.ParseError) as exc:
+    except (OSError, etree.ParseError, ValueError) as exc:
+        formats = arg_dict["format"]
+        if isinstance(exc, ValueError) and "lcov-json" not in formats:
+            raise
         # a coverage report that cannot be read or parsed, or a report file
         # that cannot be written, is a user error, not a crash (diff-quality
         # already reports it)
