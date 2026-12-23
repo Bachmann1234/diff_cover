@@ -11,6 +11,7 @@ from collections import defaultdict
 from diff_cover import util
 from diff_cover.command_runner import run_command_for_code
 from diff_cover.git_path import GitPathTool
+from diff_cover.lcov_metrics import FileMetrics
 from diff_cover.violationsreporters.base import (
     BaseViolationReporter,
     QualityDriver,
@@ -353,7 +354,7 @@ class LcovCoverageReporter(BaseViolationReporter):
         self._src_roots = src_roots or [""]
 
     @staticmethod
-    def parse(lcov_file):
+    def parse(lcov_file, *, metrics=None):
         """
         Parse a single LCov coverage report
         File format: https://github.com/linux-test-project/lcov/blob/master/man/geninfo.1
@@ -369,12 +370,18 @@ class LcovCoverageReporter(BaseViolationReporter):
         with open(lcov_file, encoding="utf-8") as lcov:
             for line in lcov:
                 directive, _, content = line.strip().partition(":")
-                # we're only interested in file name and line coverage
                 if directive == "SF":
                     # SF:<absolute path to the source file>
                     # Coverage tools write paths absolute or relative to the cwd,
                     # so make them relative to the cwd, like src_rel_path below
+                    if metrics is not None:
+                        if source_file is not None or not content:
+                            raise ValueError("Missing end_of_record or SF")
                     source_file = util.to_unix_path(os.path.relpath(content))
+                    if metrics is not None:
+                        if source_file in metrics:
+                            raise ValueError(f"Repeated SF: {source_file}")
+                        metrics[source_file] = FileMetrics()
                     continue
                 if directive == "DA":
                     # DA:<line number>,<execution count>[,<checksum>]
@@ -387,6 +394,8 @@ class LcovCoverageReporter(BaseViolationReporter):
                         raise ValueError(
                             f"No source file specified for line coverage: {line}"
                         )
+                    if metrics is not None:
+                        metrics[source_file].line(line_no, num_executions)
                     if line_no not in lcov_report[source_file]:
                         lcov_report[source_file][line_no] = 0
                     lcov_report[source_file][line_no] += num_executions
@@ -402,6 +411,13 @@ class LcovCoverageReporter(BaseViolationReporter):
                     taken = (
                         int(args[3]) if args[3] != "-" else 0
                     )  # Handle '-' for untaken branches
+                    if metrics is not None:
+                        metrics[source_file].branch(
+                            line_no,
+                            args[1],
+                            args[2],
+                            taken,
+                        )
                     branch_coverage[source_file][line_no]["total"] += 1
                     branch_coverage[source_file][line_no]["executions"] += taken
                     if taken > 0:
@@ -418,8 +434,12 @@ class LcovCoverageReporter(BaseViolationReporter):
                     line_no = int(args[0])
                     func_name = args[1]
                     end_line, separator, name = func_name.partition(",")
+                    end = None
                     if separator and end_line.isdecimal():
+                        end = int(end_line) if metrics is not None else None
                         func_name = name
+                    if metrics is not None:
+                        metrics[source_file].function(func_name, line_no, end)
                     function_lines[source_file][func_name] = (line_no, 0)
                 elif directive == "FNDA":
                     args = content.split(",", 1)
@@ -431,6 +451,11 @@ class LcovCoverageReporter(BaseViolationReporter):
                         )
                     hit_count = int(args[0])
                     func_name = args[1]
+                    if metrics is not None:
+                        metrics[source_file].function_hits(
+                            func_name,
+                            hit_count,
+                        )
                     if func_name in function_lines[source_file]:
                         line_no, _ = function_lines[source_file][func_name]
                         function_lines[source_file][func_name] = (line_no, hit_count)
@@ -446,9 +471,22 @@ class LcovCoverageReporter(BaseViolationReporter):
                     "FNL",  # Function line coverage (alternative format)
                     "FNA",  # Function name (alternative format)
                 ]:
+                    if metrics is not None:
+                        if directive in ("FNL", "FNA", "LF", "BRF", "FNF"):
+                            if source_file is None:
+                                raise ValueError("Missing LCOV source")
+                            record = metrics[source_file]
+                            if directive in ("FNL", "FNA"):
+                                record.unknown_functions = True
+                            else:
+                                record.totals[directive] = int(content)
                     # Valid directives that we don't need to process
                     continue
                 elif directive == "end_of_record":
+                    if metrics is not None:
+                        if source_file is None:
+                            raise ValueError("Unexpected end_of_record")
+                        metrics[source_file].validate()
                     # Process collected coverage data for current source file
 
                     # 1. Apply branch coverage logic
@@ -486,6 +524,8 @@ class LcovCoverageReporter(BaseViolationReporter):
                 else:
                     raise ValueError(f"Unknown syntax in lcov report: {line}")
 
+        if metrics is not None and (source_file is not None or not metrics):
+            raise ValueError("Expected a complete LCOV record")
         return lcov_report
 
     def _cache_file(self, src_path):

@@ -109,6 +109,45 @@ You can also generate an HTML, JSON or Markdown version of the report:
     diff-cover coverage.xml --format markdown:report.md
     diff-cover coverage.xml --format html:report.html,markdown:report.md
 
+Separate LCOV metrics
+---------------------
+
+Generate a single LCOV trace for the working tree revision:
+
+.. code:: bash
+
+    coverage run --branch -m pytest
+    coverage lcov -o coverage.info
+    diff-cover coverage.info --format lcov-json:metrics.json
+
+Each path with added or modified lines maps to three independent counts.
+For example, a changed decision can have full line coverage and a missed exit:
+
+.. code:: json
+
+    {
+        "sample.py": {
+            "lines": {"covered": 1, "total": 1},
+            "functions": {"covered": 1, "total": 1},
+            "branches": {"covered": 1, "total": 2}
+        }
+    }
+
+* ``lines`` counts changed DA records. Positive counts are hits.
+* ``functions`` counts each explicit FN start-to-end range intersecting a
+  changed line once, including enclosing ranges and continuation lines.
+  A positive FNDA counts as a hit even if the edit itself was missed.
+  Missing ends, ambiguous names or unmatched counts make this metric
+  unavailable for the file.
+* ``branches`` counts distinct BRDA (line, block, branch) records on changed
+  decision lines. Positive counts are hits. Zero and ``-`` are misses.
+  Changing only a destination or continuation does not move the decision.
+
+An unavailable metric or empty denominator is ``null``. Deleted lines do
+not participate. An empty diff yields ``{}``. Supply one record per source
+file. Merge traces with the coverage producer first. This extra report leaves
+the normal line report, ``--fail-under`` and ``--branch-coverage`` unchanged.
+
 Multiple XML Coverage Reports
 -------------------------------
 
