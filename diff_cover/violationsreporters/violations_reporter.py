@@ -368,6 +368,9 @@ class LcovCoverageReporter(BaseViolationReporter):
         source_file = None
         with open(lcov_file, encoding="utf-8") as lcov:
             for line in lcov:
+                if not line.strip() or line.startswith("#"):
+                    # Blank line or comment
+                    continue
                 directive, _, content = line.strip().partition(":")
                 # we're only interested in file name and line coverage
                 if directive == "SF":
@@ -391,7 +394,10 @@ class LcovCoverageReporter(BaseViolationReporter):
                         lcov_report[source_file][line_no] = 0
                     lcov_report[source_file][line_no] += num_executions
                 elif directive == "BRDA":
-                    args = content.split(",")
+                    # BRDA:<line number>,<block>,<branch>,<taken>
+                    # The branch can be an expression that contains commas
+                    location, _, taken_count = content.rpartition(",")
+                    args = [*location.split(",", 2), taken_count]
                     if len(args) != 4:
                         raise ValueError(f"Unknown syntax in lcov report: {line}")
                     if source_file is None:
@@ -442,6 +448,9 @@ class LcovCoverageReporter(BaseViolationReporter):
                     "LF",  # Lines found
                     "BRF",  # Branches found
                     "BRH",  # Branches hit
+                    "MCDC",  # Condition (MC/DC) coverage
+                    "MCF",  # Conditions found
+                    "MCH",  # Conditions hit
                     "VER",  # Version
                     "FNL",  # Function line coverage (alternative format)
                     "FNA",  # Function name (alternative format)
