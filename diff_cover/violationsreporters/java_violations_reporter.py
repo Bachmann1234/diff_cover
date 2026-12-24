@@ -101,11 +101,13 @@ class FindbugsXmlDriver(QualityDriver):
             xml_document = etree.fromstring("".join(report))
             bugs = xml_document.findall(".//BugInstance")
             for bug in bugs:
-                category = bug.get("category")
-                short_message = bug.find("ShortMessage").text
                 line = bug.find("SourceLine")
+                if line is None:
+                    continue
                 if line.get("start") is None or line.get("end") is None:
                     continue
+                category = bug.get("category")
+                short_message = bug.findtext("ShortMessage") or bug.get("type")
                 start = int(line.get("start"))
                 end = int(line.get("end"))
                 for line_number in range(start, end + 1):

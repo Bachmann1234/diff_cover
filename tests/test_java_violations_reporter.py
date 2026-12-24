@@ -293,6 +293,25 @@ class TestFindbugsQualityReporterTest:
             result = quality.violations(path)
             assert result == []
 
+    def test_findbugs_without_messages(self):
+        report = BytesIO(b"""
+            <BugCollection>
+                <BugInstance category="BAD_PRACTICE" type="SE_BAD_FIELD">
+                    <Class classname="A">
+                        <SourceLine start="1" end="20" sourcepath="A.java"/>
+                    </Class>
+                </BugInstance>
+                <BugInstance category="PERFORMANCE" type="DM_STRING_CTOR">
+                    <SourceLine start="10" end="10" sourcepath="A.java"/>
+                </BugInstance>
+            </BugCollection>
+        """)
+        quality = QualityReporter(FindbugsXmlDriver(), reports=[report])
+
+        assert quality.violations("A.java") == [
+            Violation(10, "PERFORMANCE: DM_STRING_CTOR")
+        ]
+
     def test_quality_pregenerated_report(self):
         # When the user provides us with a pre-generated findbugs report
         # then use that instead of calling findbugs directly.
