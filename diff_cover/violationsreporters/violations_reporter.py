@@ -770,7 +770,7 @@ class PylintDriver(QualityDriver):
         # Match lines of the form:
         # path/to/file.py:123: [C0111] Missing docstring
         # path/to/file.py:456: [C0111, Foo.bar] Missing docstring
-        self.multi_line_violation_regex = re.compile(r"==((?:\w|\.)+?):\[?(\d+)")
+        self.multi_line_violation_regex = re.compile(r"==(.+?):\[?(\d+)")
         self.dupe_code_violation_regex = re.compile(r"Similar lines in (\d+) files")
 
     def _process_dupe_code_violation(self, lines, current_line, message):
@@ -784,8 +784,9 @@ class PylintDriver(QualityDriver):
             for _ in range(int(message_match.group(1))):
                 current_line += 1
                 match = self.multi_line_violation_regex.match(lines[current_line])
-                src_path, l_number = match.groups()
-                src_paths.append((f"{src_path}.py", l_number))
+                # Pylint names the similar files by module, like `pkg.module`
+                module, l_number = match.groups()
+                src_paths.append((f"{module.replace('.', '/')}.py", l_number))
         return src_paths
 
     def parse_reports(self, reports):

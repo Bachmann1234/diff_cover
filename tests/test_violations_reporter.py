@@ -1926,6 +1926,27 @@ class TestPylintQualityReporterTest:
         for expected in expected_violations:
             assert expected in actual_violations
 
+    def test_duplicate_code_module_names(self):
+        report = dedent("""
+            ************* Module my-script
+            my-script.py:1: [R0801(duplicate-code), ] Similar lines in 4 files
+            ==my-script:[1:7]
+            ==one:[2:8]
+            ==pkg.sub.__init__:[3:9]
+            ==pkg.sub.two:[4:10]
+                a = x + 1
+            """)
+
+        violations = PylintDriver().parse_reports([report])
+
+        message = "R0801: (duplicate-code), : Similar lines in 4 files"
+        assert violations == {
+            "my-script.py": [Violation(1, message)],
+            "one.py": [Violation(2, message)],
+            "pkg/sub/__init__.py": [Violation(3, message)],
+            "pkg/sub/two.py": [Violation(4, message)],
+        }
+
     def test_unicode(self, process_patcher):
         process_patcher(
             (
