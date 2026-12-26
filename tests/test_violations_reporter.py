@@ -360,6 +360,29 @@ class TestXmlCoverageReporterTest:
         assert coverage.violations("file1.py") == {Violation(2, None)}
         assert coverage.measured_lines("file1.py") == {1, 2, 3}
 
+    def test_partial_branch_in_dotnet_report(self):
+        # Coverlet and dotnet-coverage write branch="True" and branch="False".
+        xml = etree.fromstring("""<?xml version="1.0"?>
+            <coverage>
+                <packages><classes>
+                    <class filename="file1.cs">
+                        <lines>
+                            <line number="1" hits="1" branch="False"/>
+                            <line number="2" hits="1" branch="True"
+                                  condition-coverage="50% (1/2)"/>
+                            <line number="3" hits="1" branch="True"
+                                  condition-coverage="100% (2/2)"/>
+                        </lines>
+                    </class>
+                </classes></packages>
+            </coverage>
+            """)
+
+        coverage = XmlCoverageReporter([xml], branch_coverage=True)
+
+        assert coverage.violations("file1.cs") == {Violation(2, None)}
+        assert coverage.measured_lines("file1.cs") == {1, 2, 3}
+
     def test_partial_branch_ignored_by_default(self):
         # Without branch coverage enabled, an executed-but-partially-covered
         # branch stays covered, preserving the historical behaviour.
