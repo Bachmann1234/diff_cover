@@ -305,7 +305,8 @@ class XmlCoverageReporter(BaseViolationReporter):
 
     def _is_partial_branch(self, line):
         """Return whether a Cobertura `line` node is a partially covered branch."""
-        if line.get("branch") != "true":
+        # .NET tools (coverlet, dotnet-coverage) write "True"
+        if line.get("branch", "").lower() != "true":
             return False
         match = self._cobertura_condition_coverage_re.search(
             line.get("condition-coverage", "")
