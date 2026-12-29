@@ -103,11 +103,22 @@ class GitDiffTool:
         ]
 
     def untracked(self):
-        """Return the untracked files."""
+        """Return the untracked files relative to the repository root."""
         if self._untracked_cache is not None:
             return self._untracked_cache
 
-        output = execute(["git", "ls-files", "--exclude-standard", "--others"])[0]
+        output = execute(
+            [
+                "git",
+                "--no-literal-pathspecs",
+                "ls-files",
+                "--exclude-standard",
+                "--others",
+                "--full-name",
+                "--",
+                ":/",
+            ]
+        )[0]
         self._untracked_cache = []
         if output:
             self._untracked_cache = [

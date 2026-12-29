@@ -10,6 +10,12 @@ import pytest
 from diff_cover import diff_cover_tool
 
 
+def git(*args):
+    return subprocess.run(
+        ["git", *args], check=True, capture_output=True, encoding="utf-8"
+    ).stdout
+
+
 @pytest.mark.parametrize("quote_path", [True, False])
 @pytest.mark.parametrize(
     "filename",
@@ -47,11 +53,6 @@ def test_coverage_for_git_quoted_paths(
 ):
     """Count the actual uncovered file across all supported Git input modes."""
     monkeypatch.chdir(tmp_path)
-
-    def git(*args):
-        return subprocess.run(
-            ["git", *args], check=True, capture_output=True, encoding="utf-8"
-        ).stdout
 
     git("init")
     git("config", "user.name", "Diff Cover Test")
@@ -113,3 +114,51 @@ def test_coverage_for_git_quoted_paths(
     assert report["total_num_lines"] == 1
     assert report["total_num_violations"] == 1
     assert report["src_stats"][filename]["violation_lines"] == [1]
+
+
+@pytest.mark.parametrize("directory", [".", "sub"], ids=["root", "subdirectory"])
+def test_coverage_for_untracked_files_across_repo(tmp_path, monkeypatch, directory):
+    monkeypatch.chdir(tmp_path)
+    git("init")
+    git("config", "user.name", "Diff Cover Test")
+    git("config", "user.email", "diff-cover@example.com")
+    git("config", "commit.gpgsign", "false")
+    (tmp_path / ".gitignore").write_text("coverage.xml\nreport.json\n")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "old.py").write_text("value = 1\n")
+    git("add", "--all")
+    git("commit", "-m", "Initial source")
+    git("branch", "baseline")
+
+    (tmp_path / "other").mkdir()
+    filenames = ["sub/new.py", "other/new file.py"]
+    coverage = ET.Element("coverage")
+    ET.SubElement(ET.SubElement(coverage, "sources"), "source").text = str(tmp_path)
+    package = ET.SubElement(ET.SubElement(coverage, "packages"), "package", name="")
+    classes = ET.SubElement(package, "classes")
+    for filename in filenames:
+        (tmp_path / filename).write_text("value = 2\n")
+        cls = ET.SubElement(classes, "class", name=filename, filename=filename)
+        ET.SubElement(ET.SubElement(cls, "lines"), "line", number="1", hits="0")
+    ET.ElementTree(coverage).write(
+        "coverage.xml", encoding="utf-8", xml_declaration=True
+    )
+
+    monkeypatch.chdir(tmp_path / directory)
+    args = [
+        "diff-cover",
+        "coverage.xml" if directory == "." else "../coverage.xml",
+        "--compare-branch",
+        "baseline",
+        "--include-untracked",
+        "--fail-under",
+        "100",
+        "--format",
+        f"json:{tmp_path / 'report.json'}",
+    ]
+    assert diff_cover_tool.main(args) == 1
+    report = json.loads((tmp_path / "report.json").read_text())
+    assert report["total_num_lines"] == 2
+    assert set(report["src_stats"]) == set(filenames)
+    for filename in filenames:
+        assert report["src_stats"][filename]["violation_lines"] == [1]
