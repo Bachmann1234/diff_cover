@@ -1,3 +1,19 @@
+12/28/2026 v12.1.0
+
+Several of these fixes make previously missed coverage gaps and violations show up, so a `--fail-under` check that used to pass may now fail.
+
+* Add `--diff-file` support to `diff-quality`. Fixes [Issue 419](https://github.com/Bachmann1234/diff_cover/issues/419). Thanks @jaden2dev [PR 671](https://github.com/Bachmann1234/diff_cover/pull/671)
+* Keep a line uncovered when one coverage report misses it and the other reports omit it. Previously adding a report could turn a missed line into a covered one. Thanks @anticipate218 [PR 673](https://github.com/Bachmann1234/diff_cover/pull/673)
+* Fix `--include-untracked` ignoring untracked files when run from a subdirectory. Thanks @Mohanad49 [PR 672](https://github.com/Bachmann1234/diff_cover/pull/672)
+* Fix `--branch-coverage` ignoring partial branches in Cobertura reports from .NET tools such as coverlet. Thanks @Mohanad49 [PR 680](https://github.com/Bachmann1234/diff_cover/pull/680)
+* Fix LCOV parsing for comments, blank lines, MC/DC records and branch names containing commas. Thanks @imeerkhurram [PR 676](https://github.com/Bachmann1234/diff_cover/pull/676)
+* Fix the eslint driver failing when eslint reports errors, and check JSX, TypeScript and `.mjs`/`.cjs` files as well as `.js`. Thanks @jayhemnani9910 [PR 669](https://github.com/Bachmann1234/diff_cover/pull/669)
+* Fix the jshint driver failing when jshint reports violations. Thanks @youdie006 [PR 674](https://github.com/Bachmann1234/diff_cover/pull/674)
+* Fix cppcheck violations being missed with cppcheck's default output format. Thanks @jayhemnani9910 [PR 670](https://github.com/Bachmann1234/diff_cover/pull/670)
+* Fix pylint `duplicate-code` violations being lost for modules in packages, and a crash on module names containing a dash. Thanks @Bungic [PR 678](https://github.com/Bachmann1234/diff_cover/pull/678)
+* Fix violations being missed in PMD XML reports that use the default report namespace. Thanks @Boulea7 [PR 675](https://github.com/Bachmann1234/diff_cover/pull/675)
+* Fix a crash on FindBugs/SpotBugs XML reports without short messages or source lines. Thanks @anticipate218 [PR 679](https://github.com/Bachmann1234/diff_cover/pull/679)
+
 12/03/2026 v12.0.0
 
 * Fix changed line numbers when a later diff (staged or unstaged) adds or deletes lines above changes from an earlier diff. Line numbers now match the file on disk, so reported lines and coverage results may differ from v11 when you have uncommitted work. This also applies with `--ignore-staged` and `--ignore-unstaged`. Fixes [Issue 135](https://github.com/Bachmann1234/diff_cover/issues/135). Thanks @ErickGCA [PR 663](https://github.com/Bachmann1234/diff_cover/pull/663)
