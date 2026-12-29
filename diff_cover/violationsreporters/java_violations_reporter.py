@@ -127,6 +127,8 @@ class FindbugsXmlDriver(QualityDriver):
 
 
 class PmdXmlDriver(QualityDriver):
+    REPORT_NAMESPACE = "http://pmd.sourceforge.net/report/2.0.0"
+
     def __init__(self):
         """
         See super for args
@@ -144,9 +146,16 @@ class PmdXmlDriver(QualityDriver):
         violations_dict = defaultdict(list)
         for report in reports:
             xml_document = etree.fromstring("".join(report))
-            node_files = xml_document.findall(".//file")
+            if xml_document.tag == "pmd":
+                namespaces = {}
+            elif xml_document.tag == f"{{{self.REPORT_NAMESPACE}}}pmd":
+                namespaces = {"": self.REPORT_NAMESPACE}
+            else:
+                continue
+
+            node_files = xml_document.findall(".//file", namespaces)
             for node_file in node_files:
-                for error in node_file.findall("violation"):
+                for error in node_file.findall("violation", namespaces):
                     line_number = error.get("beginline")
                     rule = error.get("rule")
                     message = error.text.strip()
