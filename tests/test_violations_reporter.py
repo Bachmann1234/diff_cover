@@ -1815,6 +1815,22 @@ class TestFlake8QualityReporterTest:
             result = quality.violations(path)
             assert result == []
 
+    def test_uppercase_extension_and_suffix_only_name(self):
+        # "module.PY" is a Python file, while "copy" merely ends in "py"
+        # without having that extension.
+        reports = [
+            BytesIO(
+                b"module.PY:1:1: F401 'os' imported but unused\n"
+                b"copy:2:1: F401 'sys' imported but unused\n"
+            )
+        ]
+        quality = QualityReporter(flake8_driver, reports=reports)
+
+        assert quality.violations("module.PY") == [
+            Violation(1, "F401 'os' imported but unused")
+        ]
+        assert quality.violations("copy") == []
+
     @pytest.mark.disable_all_files_exist
     def test_file_does_not_exist(self):
         quality = QualityReporter(flake8_driver)

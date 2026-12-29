@@ -160,7 +160,11 @@ class QualityReporter(BaseViolationReporter):
         """
         Return a list of Violations recorded in `src_path`.
         """
-        if not any(src_path.endswith(ext) for ext in self.driver.supported_extensions):
+        extension = os.path.splitext(src_path)[1].lstrip(".").lower()
+        supported_extensions = {
+            ext.lstrip(".").lower() for ext in self.driver.supported_extensions
+        }
+        if extension not in supported_extensions:
             return []
 
         # `src_path` is relative to the git root. We convert it to be relative to
