@@ -20,6 +20,7 @@ from diff_cover.diff_cover_tool import (
     COMPARE_BRANCH_HELP,
     CONFIG_FILE_HELP,
     CSS_FILE_HELP,
+    DIFF_FILE_HELP,
     DIFF_RANGE_NOTATION_HELP,
     EXCLUDE_HELP,
     FAIL_UNDER_HELP,
@@ -39,7 +40,7 @@ from diff_cover.diff_cover_tool import (
     normalize_format,
 )
 from diff_cover.diff_reporter import GitDiffReporter
-from diff_cover.git_diff import GitDiffTool
+from diff_cover.git_diff import GitDiffFileTool, GitDiffTool
 from diff_cover.git_path import GitPathTool
 from diff_cover.report_generator import (
     HtmlQualityReportGenerator,
@@ -181,6 +182,8 @@ def parse_quality_args(argv):
         "--include", metavar="INCLUDE", nargs="+", type=str, help=INCLUDE_HELP
     )
 
+    parser.add_argument("--diff-file", type=str, default=None, help=DIFF_FILE_HELP)
+
     parser.add_argument(
         "--diff-range-notation",
         metavar="RANGE_NOTATION",
@@ -231,6 +234,7 @@ def parse_quality_args(argv):
         "ignore_untracked": False,
         "quiet": False,
         "total_percent_float": False,
+        "diff_file": None,
     }
 
     return normalize_format(
@@ -411,7 +415,9 @@ def main(argv=None, directory=None):
             percent_passing, num_changed_lines = generate_quality_report(
                 reporter,
                 arg_dict["compare_branch"],
-                GitDiffTool(
+                GitDiffFileTool(arg_dict["diff_file"])
+                if arg_dict.get("diff_file")
+                else GitDiffTool(
                     arg_dict["diff_range_notation"], arg_dict["ignore_whitespace"]
                 ),
                 report_formats=arg_dict["format"],
