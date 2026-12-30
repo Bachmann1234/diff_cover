@@ -162,3 +162,63 @@ def test_coverage_for_untracked_files_across_repo(tmp_path, monkeypatch, directo
     assert set(report["src_stats"]) == set(filenames)
     for filename in filenames:
         assert report["src_stats"][filename]["violation_lines"] == [1]
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "nested repository",
+        pytest.param(
+            "directory symlink",
+            marks=pytest.mark.skipif(
+                sys.platform == "win32", reason="Symlinks may need extra privileges"
+            ),
+        ),
+        pytest.param(
+            "dangling symlink",
+            marks=pytest.mark.skipif(
+                sys.platform == "win32", reason="Symlinks may need extra privileges"
+            ),
+        ),
+    ],
+)
+def test_coverage_with_untracked_entry_that_is_not_a_file(tmp_path, monkeypatch, entry):
+    """An untracked entry without lines does not stop the report."""
+    monkeypatch.chdir(tmp_path)
+    git("init")
+    git("config", "user.name", "Diff Cover Test")
+    git("config", "user.email", "diff-cover@example.com")
+    git("config", "commit.gpgsign", "false")
+    (tmp_path / ".gitignore").write_text("coverage.xml\nreport.json\n")
+    git("add", "--all")
+    git("commit", "-m", "Initial commit")
+    git("branch", "baseline")
+
+    (tmp_path / "new.py").write_text("value = 1\n")
+    if entry == "nested repository":
+        git("init", "entry")
+        (tmp_path / "entry" / "file.py").write_text("value = 1\n")
+    elif entry == "directory symlink":
+        (tmp_path / "entry").symlink_to(tmp_path.parent, target_is_directory=True)
+    else:
+        (tmp_path / "entry").symlink_to("missing")
+    assert "entry" in git("ls-files", "--others", "--exclude-standard")
+
+    (tmp_path / "coverage.xml").write_text(
+        '<coverage><packages><package><classes><class filename="new.py"><lines>'
+        '<line number="1" hits="0"/>'
+        "</lines></class></classes></package></packages></coverage>"
+    )
+    args = [
+        "diff-cover",
+        "coverage.xml",
+        "--compare-branch",
+        "baseline",
+        "--include-untracked",
+        "--format",
+        "json:report.json",
+    ]
+    assert diff_cover_tool.main(args) == 0
+    report = json.loads((tmp_path / "report.json").read_text())
+    assert report["total_num_lines"] == 1
+    assert set(report["src_stats"]) == {"new.py"}

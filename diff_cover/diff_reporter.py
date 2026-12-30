@@ -200,6 +200,12 @@ class GitDiffReporter(BaseDiffReporter):
                 return len(file_handle.readlines())
         except UnicodeDecodeError:
             return 0
+        except OSError:
+            # Git also lists nested repositories and symlinks to directories
+            # or missing targets as untracked. They have no lines to report.
+            if os.path.isfile(path):
+                raise
+            return 0
 
     def lines_changed(self, src_path):
         """
