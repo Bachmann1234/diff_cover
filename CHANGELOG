@@ -1,3 +1,7 @@
+12/29/2026 v12.1.1
+
+* Fix `diff-quality` missing violations for files with uppercase extensions such as `module.PY`, and treating extensionless files whose name ends in a supported extension (e.g. `copy`) as supported. Thanks @baimocn [PR 681](https://github.com/Bachmann1234/diff_cover/pull/681)
+
 12/28/2026 v12.1.0
 
 Several of these fixes make previously missed coverage gaps and violations show up, so a `--fail-under` check that used to pass may now fail.

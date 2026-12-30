@@ -192,7 +192,7 @@ toml = [
 
 [[package]]
 name = "diff-cover"
-version = "12.1.0"
+version = "12.1.1"
 source = { editable = "." }
 dependencies = [
     { name = "chardet" },
