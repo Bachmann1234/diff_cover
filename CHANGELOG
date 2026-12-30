@@ -1,3 +1,7 @@
+12/30/2026 v12.1.2
+
+* Fix `--include-untracked` failing when an untracked entry is a nested git repository, a symlink to a directory or a dangling symlink. Thanks @ChinmayShringi [PR 682](https://github.com/Bachmann1234/diff_cover/pull/682)
+
 12/29/2026 v12.1.1
 
 * Fix `diff-quality` missing violations for files with uppercase extensions such as `module.PY`, and treating extensionless files whose name ends in a supported extension (e.g. `copy`) as supported. Thanks @baimocn [PR 681](https://github.com/Bachmann1234/diff_cover/pull/681)
