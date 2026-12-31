@@ -1,3 +1,4 @@
+import contextlib
 import copy
 import os
 import re
@@ -259,7 +260,10 @@ class RegexBasedDriver(QualityDriver):
                 if match is not None:
                     src, line_number, message = match.groups()
                     # Transform src to a relative path, if it isn't already
-                    src = to_unix_path(os.path.relpath(src))
+                    # Windows has no relative path to a file on another drive
+                    with contextlib.suppress(ValueError):
+                        src = os.path.relpath(src)
+                    src = to_unix_path(src)
                     violation = Violation(int(line_number), message.rstrip())
                     violations_dict[src].append(violation)
         return violations_dict

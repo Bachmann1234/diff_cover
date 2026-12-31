@@ -19,6 +19,10 @@ from diff_cover.violationsreporters.base import (
 )
 from diff_cover.violationsreporters.clover import CloverFileIndex
 
+# The source path at the start of a report line. It ends at the first colon,
+# except for the one in a Windows drive like `C:\`.
+SRC_PATH_REGEX = r"^((?:[A-Za-z]:[\\/])?[^:]+)"
+
 
 class XmlCoverageReporter(BaseViolationReporter):
     """
@@ -547,7 +551,7 @@ mypy_driver = RegexBasedDriver(
     # Match lines of the form:
     # main.py:1: error: Function is missing a type annotation  [no-untyped-def]
     # foo/bar.py:6: error: "int" has no attribute "upper"  [attr-defined]
-    expression=r"^([^:]+):(\d+):\d*:? (.*)$",
+    expression=SRC_PATH_REGEX + r":(\d+):\d*:? (.*)$",
     command_to_check_install=["mypy", "--version"],
     # mypy exit codes:
     # 0 - no violations;
@@ -560,7 +564,7 @@ pycodestyle_driver = RegexBasedDriver(
     name="pycodestyle",
     supported_extensions=["py"],
     command=["pycodestyle"],
-    expression=r"^([^:]+):(\d+).*([EW]\d{3}.*)$",
+    expression=SRC_PATH_REGEX + r":(\d+).*([EW]\d{3}.*)$",
     command_to_check_install=["pycodestyle", "--version"],
     # pycodestyle exit code is 1 if there are violations
     # http://pycodestyle.pycqa.org/en/latest/intro.html
@@ -574,7 +578,7 @@ pyflakes_driver = RegexBasedDriver(
     # Match lines of the form:
     # path/to/file.py:328: undefined name '_thing'
     # path/to/file.py:418: 'random' imported but unused
-    expression=r"^([^:]+):(\d+):\d*:? (.*)$",
+    expression=SRC_PATH_REGEX + r":(\d+):\d*:? (.*)$",
     command_to_check_install=["pyflakes", "--version"],
     # pyflakes exit code is 1 if there are violations
     # https://github.com/PyCQA/pyflakes/blob/master/pyflakes/api.py#L211
@@ -588,7 +592,7 @@ ruff_check_driver = RegexBasedDriver(
     # Match lines of the form:
     # path/to/file.py:328:27 F541 [*] f-string without any placeholders
     # path/to/file.py:418:26 F841 [*] Local variable `e` is assigned to but never used
-    expression=r"^([^:]+):(\d+):\d*:? (.*)$",
+    expression=SRC_PATH_REGEX + r":(\d+):\d*:? (.*)$",
     command_to_check_install=["ruff", "--version"],
     # ruff exit code is 1 if there are violations
     # https://docs.astral.sh/ruff/linter/#exit-codes
@@ -604,7 +608,7 @@ flake8_driver = RegexBasedDriver(
     command=["flake8"],
     # Match lines of the form:
     # new_file.py:1:17: E231 whitespace
-    expression=r"^([^:]+):(\d+):(?:\d+): ([a-zA-Z]+\d+.*)$",
+    expression=SRC_PATH_REGEX + r":(\d+):(?:\d+): ([a-zA-Z]+\d+.*)$",
     command_to_check_install=["flake8", "--version"],
     # flake8 exit code is 1 if there are violations
     # http://flake8.pycqa.org/en/latest/user/invocation.html
@@ -615,7 +619,7 @@ jshint_driver = RegexBasedDriver(
     name="jshint",
     supported_extensions=["js"],
     command=["jshint"],
-    expression=r"^([^:]+): line (\d+), col \d+, (.*)$",
+    expression=SRC_PATH_REGEX + r": line (\d+), col \d+, (.*)$",
     command_to_check_install=["jshint", "-v"],
     # jshint exit code is 2 if there are violations
     # https://github.com/jshint/jshint/blob/main/src/cli.js
@@ -627,7 +631,7 @@ shellcheck_driver = RegexBasedDriver(
     supported_extensions=["sh"],
     # Use gcc format to ease violations parsing
     command=["shellcheck", "-f", "gcc"],
-    expression=r"^([^:]+):(\d+):(\d+: .*)$",
+    expression=SRC_PATH_REGEX + r":(\d+):(\d+: .*)$",
     command_to_check_install=["shellcheck", "-V"],
     # shellcheck exit code is 1 if there are violations
     # https://www.shellcheck.net/wiki/Integration#exit-codes
@@ -641,7 +645,7 @@ class EslintDriver(RegexBasedDriver):
             name="eslint",
             supported_extensions=["js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts"],
             command=["eslint", "--format=compact"],
-            expression=r"^([^:]+): line (\d+), col \d+, (.*)$",
+            expression=SRC_PATH_REGEX + r": line (\d+), col \d+, (.*)$",
             command_to_check_install=["eslint", "-v"],
             # eslint exit code is 1 if there are errors
             # https://eslint.org/docs/latest/use/command-line-interface#exit-codes

@@ -13,6 +13,7 @@ from textwrap import dedent
 import pytest
 
 from diff_cover.command_runner import CommandError, run_command_for_code
+from diff_cover.util import to_unix_path
 from diff_cover.violationsreporters import base
 from diff_cover.violationsreporters.base import QualityReporter
 from diff_cover.violationsreporters.violations_reporter import (
@@ -1947,6 +1948,43 @@ class TestPydocstlyeQualityReporterTest:
         assert len(actual_violations) == len(expected_violations)
         for expected in expected_violations:
             assert expected in actual_violations
+
+
+class TestWindowsAbsolutePaths:
+    """
+    Linters report absolute Windows paths, for example eslint always does.
+    """
+
+    @pytest.mark.parametrize("src", [r"C:\repo\src\app", "C:/repo/src/app"])
+    @pytest.mark.parametrize(
+        ("driver", "line", "violation"),
+        [
+            (mypy_driver, "{}.py:2: error: Bad", Violation(2, "error: Bad")),
+            (pycodestyle_driver, "{}.py:2:1: E302 Bad", Violation(2, "E302 Bad")),
+            (pyflakes_driver, "{}.py:2:1: Bad", Violation(2, "Bad")),
+            (ruff_check_driver, "{}.py:2: [F401] Bad", Violation(2, "[F401] Bad")),
+            (flake8_driver, "{}.py:2:1: F401 Bad", Violation(2, "F401 Bad")),
+            (jshint_driver, "{}.js: line 2, col 7, Bad", Violation(2, "Bad")),
+            (EslintDriver(), "{}.js: line 2, col 7, Bad", Violation(2, "Bad")),
+            (shellcheck_driver, "{}.sh:2:1: note: Bad", Violation(2, "1: note: Bad")),
+        ],
+        ids=lambda value: getattr(value, "name", ""),
+    )
+    def test_drive_letter(self, driver, line, violation, src):
+        assert list(driver.parse_reports([line.format(src)]).values()) == [[violation]]
+
+    def test_other_drive(self, mocker):
+        # os.path.relpath raises this on Windows
+        mocker.patch.object(
+            base.os.path,
+            "relpath",
+            side_effect=ValueError("path is on mount 'D:', start on mount 'C:'"),
+        )
+        reports = ["D:/lib/app.js: line 2, col 7, Bad"]
+
+        assert EslintDriver().parse_reports(reports) == {
+            to_unix_path("D:/lib/app.js"): [Violation(2, "Bad")]
+        }
 
 
 class TestPylintQualityReporterTest:
