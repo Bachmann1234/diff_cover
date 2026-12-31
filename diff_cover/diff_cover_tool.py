@@ -75,7 +75,16 @@ def format_type(value):
 
         return: dict of strings to paths
     """
-    return dict((item.split(":", 1) for item in value.split(",")) if value else {})
+    formats = {}
+    for item in (value or "").split(","):
+        item = item.strip()
+        if not item:
+            continue
+        # A bare name ("--format html") leaves the path empty, which the
+        # report generators already turn into their default path.
+        name, _, path = item.partition(":")
+        formats[name.strip()] = path
+    return formats
 
 
 def normalize_format(config):
