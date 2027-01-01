@@ -1,3 +1,11 @@
+12/31/2026 v12.1.3
+
+These fixes make previously missed violations show up, so a `--fail-under` check that used to pass may now fail.
+
+* Fix `diff-quality` missing violations that linters such as eslint, ruff and mypy report with an absolute path on Windows. Thanks @IgorReszczynski [PR 684](https://github.com/Bachmann1234/diff_cover/pull/684)
+* Fix pylint violations being missed for files outside the current directory, such as when run from a subdirectory. [PR 685](https://github.com/Bachmann1234/diff_cover/pull/685)
+* Fix checkstyle violations being missed for absolute paths on Windows, and a crash with `--report-root-path` when an eslint report contains a file on a different drive. [PR 686](https://github.com/Bachmann1234/diff_cover/pull/686)
+
 12/30/2026 v12.1.2
 
 * Fix `--include-untracked` failing when an untracked entry is a nested git repository, a symlink to a directory or a dangling symlink. Thanks @ChinmayShringi [PR 682](https://github.com/Bachmann1234/diff_cover/pull/682)
