@@ -28,6 +28,22 @@ def test_report_path_with_colon():
     }
 
 
+def test_parse_format_without_path_uses_default():
+    # A bare format name means "write it to the default path", the same as
+    # an empty path after the colon; it used to fail argument parsing.
+    arg_dict = parse_coverage_args(["reports/coverage.xml", "--format", "html,json:"])
+
+    assert arg_dict["format"] == {"html": "", "json": ""}
+
+
+def test_parse_format_with_spaces_and_trailing_comma():
+    arg_dict = parse_coverage_args(
+        ["reports/coverage.xml", "--format", "html:report.html, json:report.json,"]
+    )
+
+    assert arg_dict["format"] == {"html": "report.html", "json": "report.json"}
+
+
 def test_parse_with_no_report():
     argv = ["reports/coverage.xml"]
     arg_dict = parse_coverage_args(argv)
