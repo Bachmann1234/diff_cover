@@ -1988,6 +1988,33 @@ class TestWindowsAbsolutePaths:
 
 
 class TestPylintQualityReporterTest:
+    def test_absolute_path(self):
+        # Pylint reports files outside the current directory like this
+        path = os.path.abspath(os.path.join("..", "other", "file1.py"))
+        reports = [f"{path}:2: [W0611(unused-import), ] Unused import os"]
+
+        assert PylintDriver().parse_reports(reports) == {
+            "../other/file1.py": [
+                Violation(2, "W0611: (unused-import), : Unused import os")
+            ]
+        }
+
+    @pytest.mark.parametrize("src", [r"C:\repo\file1.py", "C:/repo/file1.py"])
+    def test_windows_drive_letter(self, src):
+        violations = PylintDriver().parse_reports([f"{src}:2: [C0111] Bad"])
+
+        assert list(violations.values()) == [[Violation(2, "C0111: Bad")]]
+
+    def test_other_windows_drive(self, mocker):
+        # os.path.relpath raises this on Windows
+        mocker.patch(
+            "os.path.relpath",
+            side_effect=ValueError("path is on mount 'D:', start on mount 'C:'"),
+        )
+        violations = PylintDriver().parse_reports(["D:/lib/file1.py:2: [C0111] Bad"])
+
+        assert list(violations.values()) == [[Violation(2, "C0111: Bad")]]
+
     @pytest.mark.disable_all_files_exist
     def test_no_such_file(self):
         file_paths = ["ajshdjlasdhajksdh.py"]

@@ -2,6 +2,7 @@
 Classes for querying the information in a test coverage report.
 """
 
+import contextlib
 import itertools
 import os
 import os.path
@@ -729,7 +730,7 @@ class PylintDriver(QualityDriver):
             ],
         )
         self.pylint_expression = re.compile(
-            r"^([^:]+):(\d+): \[(\w+),? ?([^\]]*)] (.*)$"
+            SRC_PATH_REGEX + r":(\d+): \[(\w+),? ?([^\]]*)] (.*)$"
         )
         self.dupe_code_violation = "R0801"
         self.command_to_check_install = ["pylint", "--version"]
@@ -796,6 +797,11 @@ class PylintDriver(QualityDriver):
                     if function_name:
                         error_str = f"{pylint_code}: {function_name}: {message}"
 
+                    # Pylint reports files outside the current directory with an
+                    # absolute path. Windows has no relative path to a file on
+                    # another drive, so keep that one as it is.
+                    with contextlib.suppress(ValueError):
+                        pylint_src_path = os.path.relpath(pylint_src_path)
                     clean_path = util.to_unix_path(pylint_src_path)
                     violation = Violation(int(line_number), error_str)
                     violations_dict[clean_path].append(violation)
