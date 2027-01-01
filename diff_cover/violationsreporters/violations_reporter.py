@@ -20,9 +20,9 @@ from diff_cover.violationsreporters.base import (
 )
 from diff_cover.violationsreporters.clover import CloverFileIndex
 
-# The source path at the start of a report line. It ends at the first colon,
-# except for the one in a Windows drive like `C:\`.
-SRC_PATH_REGEX = r"^((?:[A-Za-z]:[\\/])?[^:]+)"
+# The source path in a report line. It ends at the first colon, except for the
+# one in a Windows drive like `C:\`.
+SRC_PATH_REGEX = r"((?:[A-Za-z]:[\\/])?[^:]+)"
 
 
 class XmlCoverageReporter(BaseViolationReporter):
@@ -664,8 +664,12 @@ class EslintDriver(RegexBasedDriver):
         if self.report_root_path:
             keys = list(violations_dict.keys())
             for key in keys:
-                new_key = os.path.relpath(key, self.report_root_path)
-                violations_dict[util.to_unix_path(new_key)] = violations_dict.pop(key)
+                # Windows has no relative path to a file on another drive
+                with contextlib.suppress(ValueError):
+                    new_key = util.to_unix_path(
+                        os.path.relpath(key, self.report_root_path)
+                    )
+                    violations_dict[new_key] = violations_dict.pop(key)
         return violations_dict
 
 

@@ -1973,7 +1973,8 @@ class TestWindowsAbsolutePaths:
     def test_drive_letter(self, driver, line, violation, src):
         assert list(driver.parse_reports([line.format(src)]).values()) == [[violation]]
 
-    def test_other_drive(self, mocker):
+    @pytest.mark.parametrize("report_root_path", [None, "C:/repo"])
+    def test_other_drive(self, mocker, report_root_path):
         # os.path.relpath raises this on Windows
         mocker.patch.object(
             base.os.path,
@@ -1981,8 +1982,10 @@ class TestWindowsAbsolutePaths:
             side_effect=ValueError("path is on mount 'D:', start on mount 'C:'"),
         )
         reports = ["D:/lib/app.js: line 2, col 7, Bad"]
+        driver = EslintDriver()
+        driver.add_driver_args(report_root_path=report_root_path)
 
-        assert EslintDriver().parse_reports(reports) == {
+        assert driver.parse_reports(reports) == {
             to_unix_path("D:/lib/app.js"): [Violation(2, "Bad")]
         }
 
