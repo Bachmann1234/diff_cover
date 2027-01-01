@@ -13,6 +13,7 @@ from diff_cover.violationsreporters.base import (
     RegexBasedDriver,
     Violation,
 )
+from diff_cover.violationsreporters.violations_reporter import SRC_PATH_REGEX
 
 # Report checkstyle violations.
 # http://checkstyle.sourceforge.net/apidocs/com/puppycrawl/tools/checkstyle/DefaultLogger.html
@@ -21,7 +22,7 @@ checkstyle_driver = RegexBasedDriver(
     name="checkstyle",
     supported_extensions=["java"],
     command=["checkstyle"],
-    expression=r"^\[\w+\]\s+([^:]+):(\d+):(?:\d+:)? (.*)$",
+    expression=r"^\[\w+\]\s+" + SRC_PATH_REGEX + r":(\d+):(?:\d+:)? (.*)$",
     command_to_check_install=[
         "java",
         "com.puppycrawl.tools.checkstyle.Main",

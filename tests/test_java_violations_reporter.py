@@ -42,6 +42,12 @@ def process_patcher(mocker):
 
 
 class TestCheckstyleQualityReporterTest:
+    @pytest.mark.parametrize("src", [r"C:\repo\App.java", "C:/repo/App.java"])
+    def test_windows_drive_letter(self, src):
+        violations = checkstyle_driver.parse_reports([f"[WARN] {src}:2:1: Bad"])
+
+        assert list(violations.values()) == [[Violation(2, "Bad")]]
+
     def test_no_such_file(self):
         """Expect that we get no results."""
         quality = QualityReporter(checkstyle_driver)
